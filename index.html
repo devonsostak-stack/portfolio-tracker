@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6f9;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    /* ── Auth screen ── */
+    #authScreen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .auth-card {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10);
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .auth-card h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .auth-card .subtitle {
+      font-size: .88rem;
+      color: #6b7280;
+      margin-bottom: 28px;
+    }
+
+    .auth-tabs {
+      display: flex;
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 24px;
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      font-size: .9rem;
+      font-weight: 600;
+      color: #6b7280;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color .15s, border-color .15s;
+    }
+
+    .auth-tab.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+
+    .auth-field {
+      margin-bottom: 14px;
+    }
+
+    .auth-field label {
+      display: block;
+      font-size: .8rem;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+
+    .auth-field input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      font-size: .95rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    .auth-field input:focus { border-color: #4f46e5; }
+
+    .auth-btn {
+      width: 100%;
+      padding: 10px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: background .15s;
+    }
+
+    .auth-btn:hover { background: #4338ca; }
+    .auth-btn:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    .auth-msg {
+      font-size: .82rem;
+      margin-top: 12px;
+      min-height: 20px;
+      text-align: center;
+    }
+
+    .auth-msg.error { color: #dc2626; }
+    .auth-msg.success { color: #16a34a; }
+
+    /* ── App ── */
+    #app { display: none; }
+
+    .topbar {
+      background: #fff;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .topbar h1 { font-size: 1.1rem; font-weight: 700; }
+
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+    .user-email { font-size: .82rem; color: #6b7280; }
+
+    button.signout-btn {
+      padding: 6px 12px;
+      background: none;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: .82rem;
+      color: #6b7280;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    button.signout-btn:hover { background: #f9fafb; }
+
+    .app-body {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    /* ── Summary ── */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .summary-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+
+    .summary-card.highlight {
+      border: 1.5px solid #e0e7ff;
+      background: #fafbff;
+    }
+
+    .summary-card .label {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #6b7280;
+      margin-bottom: 5px;
+    }
+
+    .summary-card .value { font-size: 1.2rem; font-weight: 700; }
+
+    .summary-card .sub-value {
+      font-size: .75rem;
+      margin-top: 5px;
+      color: #6b7280;
+    }
+
+    .summary-card .sub-value.gain { color: #16a34a; font-weight: 600; }
+    .summary-card .sub-value.loss { color: #dc2626; font-weight: 600; }
+
+    /* ── Cards ── */
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    h2 { font-size: 1rem; font-weight: 600; }
+
+    /* ── Forms ── */
+    .add-form {
+      padding: 16px 20px;
+      border-bottom: 1px solid #f3f4f6;
+      display: grid;
+      grid-template-columns: 140px 1fr 136px 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .cash-form {
+      padding: 16px 20px;
+      border-bottom: 1px solid #f3f4f6;
+      display: grid;
+      grid-template-columns: 140px 160px 1fr 2fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      font-size: .78rem;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    .field input:focus { border-color: #4f46e5; }
+
+    .type-toggle {
+      display: flex;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .type-toggle button {
+      flex: 1;
+      padding: 8px 4px;
+      border: none;
+      background: #fff;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+      color: #6b7280;
+    }
+
+    .type-toggle button.active-buy  { background: #16a34a; color: #fff; }
+    .type-toggle button.active-sell { background: #dc2626; color: #fff; }
+
+    button.primary {
+      padding: 8px 18px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+
+    button.primary:hover:not(:disabled) { background: #4338ca; }
+    button.primary:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    .form-error {
+      color: #dc2626;
+      font-size: .8rem;
+      padding: 0 20px 10px;
+      min-height: 22px;
+    }
+
+    /* ── Tables ── */
+    table { width: 100%; border-collapse: collapse; }
+
+    thead th {
+      padding: 9px 14px;
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #6b7280;
+      text-align: right;
+      background: #fafafa;
+      white-space: nowrap;
+    }
+
+    thead th:first-child { text-align: left; }
+
+    tbody tr { border-top: 1px solid #f3f4f6; }
+    tbody tr:hover { background: #fafafa; }
+
+    tbody td {
+      padding: 11px 14px;
+      font-size: .87rem;
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    tbody td:first-child { text-align: left; }
+
+    .ticker { font-weight: 700; font-size: .95rem; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .badge-buy        { background: #dcfce7; color: #15803d; }
+    .badge-sell       { background: #fee2e2; color: #b91c1c; }
+    .badge-closed     { background: #f3f4f6; color: #6b7280; font-size: .7rem; }
+    .badge-deposit    { background: #dbeafe; color: #1d4ed8; }
+    .badge-withdrawal { background: #fef3c7; color: #b45309; }
+
+    .gain    { color: #16a34a; font-weight: 600; }
+    .loss    { color: #dc2626; font-weight: 600; }
+    .neutral { color: #6b7280; }
+
+    .price-input {
+      width: 90px;
+      padding: 5px 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: .85rem;
+      text-align: right;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    .price-input:focus { border-color: #4f46e5; }
+
+    button.del-btn {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      font-size: .95rem;
+      padding: 3px 7px;
+      border-radius: 4px;
+      transition: color .15s, background .15s;
+    }
+
+    button.del-btn:hover { color: #dc2626; background: #fef2f2; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: #9ca3af;
+      font-size: .92rem;
+    }
+
+    tr.is-closed td { color: #9ca3af; }
+    tr.is-closed .ticker { color: #6b7280; font-weight: 600; }
+
+    /* ── Loading overlay ── */
+    #loadingOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(244,246,249,.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .95rem;
+      color: #6b7280;
+      z-index: 100;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 1000px) { .summary { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 700px)  { .summary { grid-template-columns: repeat(2, 1fr); } }
+
+    @media (max-width: 860px) {
+      .add-form  { grid-template-columns: 1fr 1fr 1fr; }
+      .add-form > :last-child { grid-column: 1/-1; }
+      .cash-form { grid-template-columns: 1fr 1fr; }
+      .cash-form > :last-child { grid-column: 1/-1; }
+    }
+
+    @media (max-width: 560px) {
+      .add-form { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Loading ── -->
+<div id="loadingOverlay">Loading…</div>
+
+<!-- ── Auth screen ── -->
+<div id="authScreen" style="display:none">
+  <div class="auth-card">
+    <h1>Portfolio Tracker</h1>
+    <p class="subtitle">Sign in to access your portfolio</p>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tabLogin"  onclick="switchTab('login')">Sign In</div>
+      <div class="auth-tab"        id="tabSignup" onclick="switchTab('signup')">Create Account</div>
+    </div>
+
+    <div class="auth-field">
+      <label for="authEmail">Email</label>
+      <input id="authEmail" type="email" placeholder="you@example.com" autocomplete="email" />
+    </div>
+    <div class="auth-field">
+      <label for="authPassword">Password</label>
+      <input id="authPassword" type="password" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+
+    <button class="auth-btn" id="authBtn" onclick="submitAuth()">Sign In</button>
+    <div class="auth-msg" id="authMsg"></div>
+  </div>
+</div>
+
+<!-- ── Main app ── -->
+<div id="app">
+  <div class="topbar">
+    <h1>Portfolio Tracker</h1>
+    <div class="topbar-right">
+      <span class="user-email" id="userEmail"></span>
+      <button class="signout-btn" onclick="signOut()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+
+    <!-- Summary -->
+    <div class="summary">
+      <div class="summary-card">
+        <div class="label">Total Deposited</div>
+        <div class="value" id="sTotalDeposited">—</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Cash Balance</div>
+        <div class="value" id="sCashBalance">—</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Market Value</div>
+        <div class="value" id="sMarketValue">$0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Unrealized P&amp;L</div>
+        <div class="value neutral" id="sUnrealized">—</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Realized P&amp;L</div>
+        <div class="value neutral" id="sRealized">—</div>
+      </div>
+      <div class="summary-card highlight">
+        <div class="label">Portfolio Return</div>
+        <div class="value neutral" id="sPortfolioReturn">—</div>
+        <div class="sub-value" id="sIRR"></div>
+      </div>
+    </div>
+
+    <!-- Holdings -->
+    <div class="card">
+      <div class="section-header"><h2>Holdings</h2></div>
+      <div id="holdingsBody">
+        <div class="empty-state">Add a trade below to see your holdings here.</div>
+      </div>
+    </div>
+
+    <!-- Cash entries -->
+    <div class="card">
+      <div class="section-header"><h2>Add Cash Entry</h2></div>
+      <div class="cash-form">
+        <div class="field">
+          <label for="cDate">Date</label>
+          <input id="cDate" type="date" />
+        </div>
+        <div class="field">
+          <label>Type</label>
+          <div class="type-toggle">
+            <button id="btnDeposit"    class="active-buy"  onclick="setCashType('deposit')">Deposit</button>
+            <button id="btnWithdrawal"                     onclick="setCashType('withdrawal')">Withdraw</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cAmount">Amount ($)</label>
+          <input id="cAmount" type="number" placeholder="1000.00" min="0.01" step="any" />
+        </div>
+        <div class="field">
+          <label for="cNote">Note (optional)</label>
+          <input id="cNote" type="text" placeholder="e.g. Monthly contribution" maxlength="80" />
+        </div>
+        <div><button class="primary" id="btnAddCash" onclick="addCashEntry()">Add</button></div>
+      </div>
+      <div class="form-error" id="cashError"></div>
+      <div class="section-header" style="margin-top:0"><h2>Cash History</h2></div>
+      <div id="cashBody"><div class="empty-state">No cash entries yet.</div></div>
+    </div>
+
+    <!-- Trades -->
+    <div class="card">
+      <div class="section-header"><h2>Add Trade</h2></div>
+      <div class="add-form">
+        <div class="field">
+          <label for="iDate">Date</label>
+          <input id="iDate" type="date" />
+        </div>
+        <div class="field">
+          <label for="iTicker">Ticker</label>
+          <input id="iTicker" type="text" placeholder="e.g. AAPL" maxlength="10" />
+        </div>
+        <div class="field">
+          <label>Type</label>
+          <div class="type-toggle">
+            <button id="btnBuy"  class="active-buy"  onclick="setType('buy')">Buy</button>
+            <button id="btnSell"                      onclick="setType('sell')">Sell</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="iQty">Shares</label>
+          <input id="iQty" type="number" placeholder="10" min="0.0001" step="any" />
+        </div>
+        <div class="field">
+          <label for="iPrice">Price / Share ($)</label>
+          <input id="iPrice" type="number" placeholder="150.00" min="0" step="any" />
+        </div>
+        <div class="field">
+          <label for="iFee">Fee ($)</label>
+          <input id="iFee" type="number" placeholder="0.00" min="0" step="any" value="0" />
+        </div>
+        <div><button class="primary" id="btnAddTrade" onclick="addTrade()">Add Trade</button></div>
+      </div>
+      <div class="form-error" id="formError"></div>
+      <div class="section-header" style="margin-top:0"><h2>Trade History</h2></div>
+      <div id="tradesBody"><div class="empty-state">No trades recorded yet.</div></div>
+    </div>
+
+  </div><!-- /.app-body -->
+</div><!-- /#app -->
+
+<script>
+// ── Supabase client ───────────────────────────────────────────
+const SUPABASE_URL  = 'https://sametrvddpedrygnkzdf.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNhbWV0cnZkZHBlZHJ5Z25remRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMjcxMDMsImV4cCI6MjA5NzYwMzEwM30.W8Gt363cV2N-q6X8n9Qgm_0xmaozqS2vYdUicYmkyqU';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ── In-memory state (populated from DB on login) ──────────────
+let trades        = [];
+let cashEntries   = [];
+let currentPrices = {};  // { TICKER: price }
+let tradeType     = 'buy';
+let cashType      = 'deposit';
+let currentUser   = null;
+
+// ── Auth UI ───────────────────────────────────────────────────
+let authMode = 'login';
+
+function switchTab(mode) {
+  authMode = mode;
+  document.getElementById('tabLogin').classList.toggle('active',  mode === 'login');
+  document.getElementById('tabSignup').classList.toggle('active', mode === 'signup');
+  document.getElementById('authBtn').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+  document.getElementById('authMsg').textContent = '';
+}
+
+async function submitAuth() {
+  const email    = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const btn      = document.getElementById('authBtn');
+  const msg      = document.getElementById('authMsg');
+
+  if (!email || !password) { showAuthMsg('Please enter email and password.', 'error'); return; }
+
+  btn.disabled = true;
+  btn.textContent = authMode === 'login' ? 'Signing in…' : 'Creating account…';
+
+  const fn = authMode === 'login'
+    ? sb.auth.signInWithPassword({ email, password })
+    : sb.auth.signUp({ email, password });
+
+  const { error } = await fn;
+  btn.disabled = false;
+  btn.textContent = authMode === 'login' ? 'Sign In' : 'Create Account';
+
+  if (error) {
+    showAuthMsg(error.message, 'error');
+  } else if (authMode === 'signup') {
+    showAuthMsg('Account created! Check your email to confirm, then sign in.', 'success');
+  }
+}
+
+function showAuthMsg(text, type) {
+  const el = document.getElementById('authMsg');
+  el.textContent = text;
+  el.className   = `auth-msg ${type}`;
+}
+
+async function signOut() {
+  await sb.auth.signOut();
+  trades = []; cashEntries = []; currentPrices = {};
+  currentUser = null;
+  document.getElementById('app').style.display        = 'none';
+  document.getElementById('authScreen').style.display = 'flex';
+}
+
+// ── Load all data for current user ───────────────────────────
+async function loadData() {
+  const [tradesRes, cashRes, pricesRes] = await Promise.all([
+    sb.from('trades').select('*').order('date', { ascending: false }),
+    sb.from('cash_entries').select('*').order('date', { ascending: false }),
+    sb.from('current_prices').select('*'),
+  ]);
+
+  trades      = (tradesRes.data   || []).map(normaliseRow);
+  cashEntries = (cashRes.data     || []).map(normaliseRow);
+  currentPrices = {};
+  (pricesRes.data || []).forEach(r => { currentPrices[r.ticker] = Number(r.price); });
+}
+
+// Convert Supabase row to the shape the rest of the JS expects
+function normaliseRow(r) {
+  return {
+    ...r,
+    qty:    r.qty    !== undefined ? Number(r.qty)    : undefined,
+    price:  r.price  !== undefined ? Number(r.price)  : undefined,
+    fee:    r.fee    !== undefined ? Number(r.fee)    : undefined,
+    amount: r.amount !== undefined ? Number(r.amount) : undefined,
+  };
+}
+
+// ── Trades CRUD ───────────────────────────────────────────────
+async function addTrade() {
+  const date   = document.getElementById('iDate').value;
+  const ticker = document.getElementById('iTicker').value.trim().toUpperCase();
+  const qty    = parseFloat(document.getElementById('iQty').value);
+  const price  = parseFloat(document.getElementById('iPrice').value);
+  const fee    = parseFloat(document.getElementById('iFee').value) || 0;
+  const errEl  = document.getElementById('formError');
+
+  if (!date)                     { errEl.textContent = 'Please pick a date.';              return; }
+  if (!ticker)                   { errEl.textContent = 'Please enter a ticker symbol.';    return; }
+  if (isNaN(qty) || qty <= 0)    { errEl.textContent = 'Shares must be a positive number.'; return; }
+  if (isNaN(price) || price < 0) { errEl.textContent = 'Price must be zero or greater.';  return; }
+  if (fee < 0)                   { errEl.textContent = 'Fee cannot be negative.';          return; }
+
+  if (tradeType === 'sell') {
+    const h    = computeHoldings().find(h => h.ticker === ticker);
+    const held = h ? h.sharesHeld : 0;
+    errEl.textContent = qty > held
+      ? `You only hold ${held} share(s) of ${ticker} — selling ${qty} would go short. Proceeding.`
+      : '';
+  } else {
+    errEl.textContent = '';
+  }
+
+  const btn = document.getElementById('btnAddTrade');
+  btn.disabled = true;
+
+  const { data, error } = await sb.from('trades').insert({
+    user_id: currentUser.id, date, ticker, type: tradeType, qty, price, fee
+  }).select().single();
+
+  btn.disabled = false;
+
+  if (error) { errEl.textContent = error.message; return; }
+
+  trades.unshift(normaliseRow(data));
+  render();
+  document.getElementById('iTicker').value = '';
+  document.getElementById('iQty').value    = '';
+  document.getElementById('iPrice').value  = '';
+  document.getElementById('iTicker').focus();
+}
+
+async function removeTrade(id) {
+  const { error } = await sb.from('trades').delete().eq('id', id);
+  if (!error) { trades = trades.filter(t => t.id !== id); render(); }
+}
+
+// ── Cash entries CRUD ─────────────────────────────────────────
+async function addCashEntry() {
+  const date   = document.getElementById('cDate').value;
+  const amount = parseFloat(document.getElementById('cAmount').value);
+  const note   = document.getElementById('cNote').value.trim();
+  const errEl  = document.getElementById('cashError');
+
+  if (!date)                        { errEl.textContent = 'Please pick a date.';               return; }
+  if (isNaN(amount) || amount <= 0) { errEl.textContent = 'Amount must be a positive number.'; return; }
+  errEl.textContent = '';
+
+  const btn = document.getElementById('btnAddCash');
+  btn.disabled = true;
+
+  const { data, error } = await sb.from('cash_entries').insert({
+    user_id: currentUser.id, date, type: cashType, amount, note: note || null
+  }).select().single();
+
+  btn.disabled = false;
+
+  if (error) { errEl.textContent = error.message; return; }
+
+  cashEntries.unshift(normaliseRow(data));
+  render();
+  document.getElementById('cAmount').value = '';
+  document.getElementById('cNote').value   = '';
+  document.getElementById('cAmount').focus();
+}
+
+async function removeCashEntry(id) {
+  const { error } = await sb.from('cash_entries').delete().eq('id', id);
+  if (!error) { cashEntries = cashEntries.filter(e => e.id !== id); render(); }
+}
+
+// ── Current price ─────────────────────────────────────────────
+async function updateCurrentPrice(ticker, value) {
+  const price = parseFloat(value);
+  if (isNaN(price) || price < 0) return;
+
+  currentPrices[ticker] = price;
+  updateHoldingRowCells(ticker);
+  renderSummary();
+
+  await sb.from('current_prices').upsert(
+    { user_id: currentUser.id, ticker, price, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id,ticker' }
+  );
+}
+
+// ── Form state helpers ────────────────────────────────────────
+function setType(t) {
+  tradeType = t;
+  document.getElementById('btnBuy').className  = t === 'buy'  ? 'active-buy'  : '';
+  document.getElementById('btnSell').className = t === 'sell' ? 'active-sell' : '';
+}
+
+function setCashType(t) {
+  cashType = t;
+  document.getElementById('btnDeposit').className    = t === 'deposit'    ? 'active-buy'  : '';
+  document.getElementById('btnWithdrawal').className = t === 'withdrawal' ? 'active-sell' : '';
+}
+
+// ── Core computation: holdings ────────────────────────────────
+function computeHoldings() {
+  const tickers = [...new Set(trades.map(t => t.ticker))].sort();
+  return tickers.map(ticker => {
+    const buys  = trades.filter(t => t.ticker === ticker && t.type === 'buy');
+    const sells = trades.filter(t => t.ticker === ticker && t.type === 'sell');
+
+    const totalBuyShares = buys.reduce((s, t) => s + t.qty, 0);
+    const totalBuyCost   = buys.reduce((s, t) => s + t.qty * t.price + t.fee, 0);
+    const avgCost        = totalBuyShares > 0 ? totalBuyCost / totalBuyShares : 0;
+
+    const totalSellShares   = sells.reduce((s, t) => s + t.qty, 0);
+    const totalSellProceeds = sells.reduce((s, t) => s + t.qty * t.price - t.fee, 0);
+    const sharesHeld        = Math.max(0, totalBuyShares - totalSellShares);
+    const realizedPnL       = totalSellProceeds - totalSellShares * avgCost;
+    const soldCostBasis     = totalSellShares * avgCost;
+
+    const currentPrice  = currentPrices[ticker] ?? null;
+    const displayPrice  = currentPrice !== null ? currentPrice : avgCost;
+    const costBasis     = avgCost * sharesHeld;
+    const marketValue   = displayPrice * sharesHeld;
+    const unrealizedPnL = sharesHeld > 0 ? marketValue - costBasis : 0;
+
+    return {
+      ticker, sharesHeld, avgCost, costBasis,
+      currentPrice: displayPrice, hasPrice: currentPrice !== null,
+      marketValue, unrealizedPnL, realizedPnL, soldCostBasis,
+    };
+  });
+}
+
+// ── Core computation: cash ────────────────────────────────────
+function computeCash(holdings) {
+  const totalDeposited    = cashEntries.filter(e => e.type === 'deposit')   .reduce((s, e) => s + e.amount, 0);
+  const totalWithdrawn    = cashEntries.filter(e => e.type === 'withdrawal').reduce((s, e) => s + e.amount, 0);
+  const totalBuySpend     = trades.filter(t => t.type === 'buy') .reduce((s, t) => s + t.qty * t.price + t.fee, 0);
+  const totalSellProceeds = trades.filter(t => t.type === 'sell').reduce((s, t) => s + t.qty * t.price - t.fee, 0);
+  const cashBalance       = totalDeposited - totalWithdrawn - totalBuySpend + totalSellProceeds;
+  const marketValue       = holdings.filter(h => h.sharesHeld > 0).reduce((s, h) => s + h.marketValue, 0);
+  const portfolioGain     = marketValue + cashBalance + totalWithdrawn - totalDeposited;
+  return { totalDeposited, totalWithdrawn, cashBalance, portfolioGain, hasCash: cashEntries.length > 0 };
+}
+
+// ── XIRR ─────────────────────────────────────────────────────
+function xirr(cashflows) {
+  if (cashflows.length < 2) return null;
+  const sorted = [...cashflows].sort((a, b) => a.date - b.date);
+  const hasPos = sorted.some(cf => cf.amount > 0);
+  const hasNeg = sorted.some(cf => cf.amount < 0);
+  if (!hasPos || !hasNeg) return null;
+  const t0    = sorted[0].date.getTime();
+  const years = sorted.map(cf => (cf.date.getTime() - t0) / (365.25 * 86400000));
+  const amts  = sorted.map(cf => cf.amount);
+  if (years[years.length - 1] < 1 / 365) return null;
+  const scale = amts.reduce((s, a) => s + Math.abs(a), 0);
+  const tol   = scale * 1e-7;
+  function npv(r) {
+    if (r <= -1) return Infinity;
+    return amts.reduce((s, a, i) => s + a / Math.pow(1 + r, years[i]), 0);
+  }
+  function dnpv(r) {
+    return amts.reduce((s, a, i) => s - years[i] * a / Math.pow(1 + r, years[i] + 1), 0);
+  }
+  for (const guess of [0.1, 0, 0.5, -0.3, 2, 10, -0.9]) {
+    let r = guess;
+    for (let i = 0; i < 300; i++) {
+      const n = npv(r), d = dnpv(r);
+      if (!isFinite(n) || Math.abs(d) < 1e-14) break;
+      const step = n / d;
+      const rNext = r - step;
+      if (rNext <= -1) { r = -0.9; continue; }
+      r = rNext;
+      if (Math.abs(step) < 1e-10) break;
+    }
+    if (isFinite(r) && r > -1 && Math.abs(npv(r)) < tol) return r;
+  }
+  return null;
+}
+
+// ── Formatting ────────────────────────────────────────────────
+const fmt = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+function pnlStr(value, basis) {
+  const sign = value >= 0 ? '+' : '';
+  const pct  = basis !== 0 ? (value / Math.abs(basis)) * 100 : 0;
+  return `${sign}${fmt(value)} (${sign}${pct.toFixed(2)}%)`;
+}
+
+function gainCls(n) { return n > 0 ? 'gain' : n < 0 ? 'loss' : 'neutral'; }
+
+// ── Render: summary ───────────────────────────────────────────
+function renderSummary() {
+  const holdings   = computeHoldings();
+  const open       = holdings.filter(h => h.sharesHeld > 0);
+  const cash       = computeCash(holdings);
+  const costBasis  = open.reduce((s, h) => s + h.costBasis, 0);
+  const marketValue= open.reduce((s, h) => s + h.marketValue, 0);
+  const unrealized = open.reduce((s, h) => s + h.unrealizedPnL, 0);
+  const realized   = holdings.reduce((s, h) => s + h.realizedPnL, 0);
+
+  const depEl = document.getElementById('sTotalDeposited');
+  const cbEl  = document.getElementById('sCashBalance');
+  if (cash.hasCash) {
+    depEl.textContent = fmt(cash.totalDeposited); depEl.className = 'value';
+    cbEl.textContent  = fmt(cash.cashBalance);
+    cbEl.className    = `value ${cash.cashBalance < 0 ? 'loss' : ''}`;
+  } else {
+    depEl.textContent = '—'; depEl.className = 'value neutral';
+    cbEl.textContent  = '—'; cbEl.className  = 'value neutral';
+  }
+
+  document.getElementById('sMarketValue').textContent = fmt(marketValue);
+
+  const uEl = document.getElementById('sUnrealized');
+  if (open.length === 0) { uEl.textContent = '—'; uEl.className = 'value neutral'; }
+  else { uEl.textContent = pnlStr(unrealized, costBasis); uEl.className = `value ${gainCls(unrealized)}`; }
+
+  const rEl = document.getElementById('sRealized');
+  if (realized === 0 && holdings.every(h => h.soldCostBasis === 0)) {
+    rEl.textContent = '—'; rEl.className = 'value neutral';
+  } else {
+    rEl.textContent = pnlStr(realized, holdings.reduce((s, h) => s + h.soldCostBasis, 0));
+    rEl.className   = `value ${gainCls(realized)}`;
+  }
+
+  const prEl  = document.getElementById('sPortfolioReturn');
+  const irrEl = document.getElementById('sIRR');
+  if (!cash.hasCash || cash.totalDeposited === 0) {
+    prEl.textContent = '—'; prEl.className = 'value neutral'; irrEl.textContent = '';
+  } else {
+    prEl.textContent = pnlStr(cash.portfolioGain, cash.totalDeposited);
+    prEl.className   = `value ${gainCls(cash.portfolioGain)}`;
+
+    const flows = [
+      ...cashEntries.map(e => ({
+        date:   new Date(e.date + 'T12:00:00'),
+        amount: e.type === 'deposit' ? -e.amount : e.amount,
+      })),
+      { date: new Date(), amount: marketValue + cash.cashBalance },
+    ];
+    const irr = xirr(flows);
+    if (irr === null) {
+      irrEl.textContent = 'IRR: —'; irrEl.className = 'sub-value';
+    } else {
+      const pct = (irr * 100).toFixed(2);
+      irrEl.textContent = `IRR: ${irr >= 0 ? '+' : ''}${pct}% / yr`;
+      irrEl.className   = `sub-value ${gainCls(irr)}`;
+    }
+  }
+}
+
+// ── Render: holdings ─────────────────────────────────────────
+function renderHoldings() {
+  const holdings  = computeHoldings();
+  const container = document.getElementById('holdingsBody');
+  if (holdings.length === 0) {
+    container.innerHTML = '<div class="empty-state">Add a trade below to see your holdings here.</div>';
+    return;
+  }
+  container.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Ticker</th><th>Shares</th><th>Avg&nbsp;Cost</th>
+        <th>Cost Basis</th><th>Current Price</th><th>Market Value</th>
+        <th>Unrealized P&amp;L</th><th>Realized P&amp;L</th>
+      </tr></thead>
+      <tbody>${holdings.map(holdingRowHTML).join('')}</tbody>
+    </table>`;
+}
+
+function holdingRowHTML(h) {
+  const closed = h.sharesHeld <= 0;
+  const priceCell = closed
+    ? '<span style="color:#9ca3af">—</span>'
+    : `<input class="price-input" type="number" min="0" step="any"
+         id="cp-${h.ticker}" value="${h.currentPrice.toFixed(2)}"
+         oninput="updateCurrentPrice('${h.ticker}', this.value)" />`;
+  const unreal = closed ? '<span class="neutral">—</span>'
+    : `<span id="h-unreal-${h.ticker}" class="${h.hasPrice ? gainCls(h.unrealizedPnL) : 'neutral'}">
+         ${h.hasPrice ? pnlStr(h.unrealizedPnL, h.costBasis) : 'Enter price →'}</span>`;
+  const realCls = gainCls(h.realizedPnL);
+  const realStr = h.soldCostBasis > 0 ? pnlStr(h.realizedPnL, h.soldCostBasis) : '<span class="neutral">—</span>';
+  return `
+    <tr class="${closed ? 'is-closed' : ''}" id="hrow-${h.ticker}">
+      <td><span class="ticker">${h.ticker}</span>
+          ${closed ? '<span class="badge badge-closed" style="margin-left:6px">Closed</span>' : ''}</td>
+      <td>${closed ? '0' : h.sharesHeld.toLocaleString()}</td>
+      <td>${fmt(h.avgCost)}</td>
+      <td>${closed ? '—' : fmt(h.costBasis)}</td>
+      <td>${priceCell}</td>
+      <td id="h-mktval-${h.ticker}">${closed ? '—' : fmt(h.marketValue)}</td>
+      <td>${unreal}</td>
+      <td id="h-real-${h.ticker}" class="${h.soldCostBasis > 0 ? realCls : ''}">${realStr}</td>
+    </tr>`;
+}
+
+function updateHoldingRowCells(ticker) {
+  const h = computeHoldings().find(h => h.ticker === ticker);
+  if (!h || h.sharesHeld <= 0) return;
+  if (!document.getElementById(`hrow-${ticker}`)) { renderHoldings(); return; }
+  document.getElementById(`h-mktval-${ticker}`).textContent = fmt(h.marketValue);
+  const uEl = document.getElementById(`h-unreal-${ticker}`);
+  if (uEl) { uEl.textContent = pnlStr(h.unrealizedPnL, h.costBasis); uEl.className = gainCls(h.unrealizedPnL); }
+}
+
+// ── Render: cash history ──────────────────────────────────────
+function renderCash() {
+  const container = document.getElementById('cashBody');
+  if (cashEntries.length === 0) {
+    container.innerHTML = '<div class="empty-state">No cash entries yet. Record a deposit or withdrawal above.</div>';
+    return;
+  }
+  const sorted = [...cashEntries].sort((a, b) => b.date.localeCompare(a.date));
+  container.innerHTML = `
+    <table>
+      <thead><tr>
+        <th style="text-align:left">Date</th>
+        <th style="text-align:left">Type</th>
+        <th>Amount</th>
+        <th style="text-align:left">Note</th>
+        <th></th>
+      </tr></thead>
+      <tbody>${sorted.map(e => {
+        const dateStr = new Date(e.date + 'T12:00:00').toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+        const cls  = e.type === 'deposit' ? 'gain' : 'loss';
+        const sign = e.type === 'deposit' ? '+' : '-';
+        return `<tr>
+          <td>${dateStr}</td>
+          <td style="text-align:left"><span class="badge badge-${e.type}">${e.type.toUpperCase()}</span></td>
+          <td class="${cls}" style="font-weight:600">${sign}${fmt(e.amount)}</td>
+          <td style="color:#6b7280">${e.note || '—'}</td>
+          <td><button class="del-btn" onclick="removeCashEntry('${e.id}')" title="Delete">✕</button></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+}
+
+// ── Render: trade history ─────────────────────────────────────
+function renderTrades() {
+  const container = document.getElementById('tradesBody');
+  if (trades.length === 0) {
+    container.innerHTML = '<div class="empty-state">No trades recorded yet.</div>';
+    return;
+  }
+  const sorted = [...trades].sort((a, b) => b.date.localeCompare(a.date));
+  container.innerHTML = `
+    <table>
+      <thead><tr>
+        <th style="text-align:left">Date</th>
+        <th style="text-align:left">Ticker</th>
+        <th style="text-align:left">Type</th>
+        <th>Shares</th><th>Price</th><th>Fee</th><th>Cash Flow</th><th></th>
+      </tr></thead>
+      <tbody>${sorted.map(t => {
+        const gross    = t.qty * t.price;
+        const net      = t.type === 'buy' ? gross + t.fee : gross - t.fee;
+        const cfCls    = t.type === 'sell' ? 'gain' : '';
+        const cashFlow = t.type === 'buy' ? `-${fmt(net)}` : `+${fmt(net)}`;
+        const dateStr  = new Date(t.date + 'T12:00:00').toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+        return `<tr>
+          <td>${dateStr}</td>
+          <td><span class="ticker">${t.ticker}</span></td>
+          <td style="text-align:left"><span class="badge badge-${t.type}">${t.type.toUpperCase()}</span></td>
+          <td>${t.qty.toLocaleString()}</td>
+          <td>${fmt(t.price)}</td>
+          <td>${t.fee > 0 ? fmt(t.fee) : '<span class="neutral">—</span>'}</td>
+          <td class="${cfCls}" style="font-weight:600">${cashFlow}</td>
+          <td><button class="del-btn" onclick="removeTrade('${t.id}')" title="Delete">✕</button></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+}
+
+function render() {
+  renderSummary();
+  renderHoldings();
+  renderCash();
+  renderTrades();
+}
+
+// ── Boot ─────────────────────────────────────────────────────
+const today = new Date().toISOString().split('T')[0];
+
+sb.auth.onAuthStateChange(async (event, session) => {
+  const overlay = document.getElementById('loadingOverlay');
+
+  if (session?.user) {
+    currentUser = session.user;
+    document.getElementById('userEmail').textContent = currentUser.email;
+
+    await loadData();
+
+    document.getElementById('iDate').value = today;
+    document.getElementById('cDate').value = today;
+
+    ['iDate','iTicker','iQty','iPrice','iFee'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addTrade(); });
+    });
+    ['cDate','cAmount','cNote'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addCashEntry(); });
+    });
+
+    render();
+
+    overlay.style.display                               = 'none';
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('app').style.display        = 'block';
+
+  } else {
+    overlay.style.display = 'none';
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('app').style.display        = 'none';
+  }
+});
+
+document.getElementById('authPassword').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitAuth();
+});
+</script>
+</body>
+</html>
